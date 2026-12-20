@@ -1,0 +1,6 @@
+{
+  "name": "Toán 10 – Hệ phương trình bậc nhất ba ẩn",
+  "description": "Ứng dụng học tập song ngữ Việt – Anh Bài 1: Hệ phương trình bậc nhất ba ẩn (Toán 10 KNTT, Chuyên đề 1, trang 5–14) với máy giải Gauss tương tác, mô phỏng máy tính cầm tay, SGK tương tác, luyện tập và gia sư AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

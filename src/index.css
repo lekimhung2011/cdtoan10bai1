@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --app-font-scale: 1;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    font-size: calc(16px * var(--app-font-scale));
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    line-height: 1.65;
+    overflow-x: hidden;
+  }
+}
+
+/* KaTeX typography rules strictly following prompt §1 */
+.katex {
+  font-size: 1.05em;
+}
+
+.katex-display {
+  margin: 0.5em 0;
+}
+
+.math-inline {
+  display: inline;
+  /* Never add overflow, inline-block, max-width, or align-middle here */
+}
+
+.math-block-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 6px 2px;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.math-block-scroll > .katex-display {
+  margin: 0.35em 0;
+  min-width: min-content;
+}
+
+/* Allow calculator boxed key sequences to wrap cleanly between keys */
+.math-key-token {
+  display: inline;
+  margin-right: 0.15em;
+  line-height: 2;
+}
+
+/* IPA font stack strictly following prompt §8.1 */
+.ipa {
+  font-family: "Noto Sans", "Charis SIL", "Gentium Plus", "Doulos SIL", "DejaVu Sans", "Segoe UI", "Arial Unicode MS", sans-serif;
+  font-style: normal;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  letter-spacing: 0.01em;
+  font-size: 1.05em;
+}
+
+/* Subtle custom scrollbar for formula/system overflow containers */
+.thin-scroll::-webkit-scrollbar {
+  height: 6px;
+  width: 6px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.35);
+  border-radius: 9999px;
+}
+
+/* Print layout for Key Formulas drawer */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .formula-print-area,
+  .formula-print-area * {
+    visibility: visible;
+  }
+  .formula-print-area {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    background: #fff !important;
+    color: #000 !important;
+    padding: 16px !important;
+    overflow: visible !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .formula-print-card {
+    break-inside: avoid;
+    border: 1px solid #cbd5e1 !important;
+    margin-bottom: 10px !important;
+  }
+}
+
+/* Accessible reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

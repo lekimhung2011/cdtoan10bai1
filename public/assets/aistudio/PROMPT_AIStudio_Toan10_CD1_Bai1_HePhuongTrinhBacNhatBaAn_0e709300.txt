@@ -1,0 +1,205 @@
+HÃY XÂY DỰNG ỨNG DỤNG WEB HỌC TẬP "Bài 1: Hệ phương trình bậc nhất ba ẩn" (Toán 10 – Chuyên đề học tập – Kết nối tri thức với cuộc sống, Chuyên đề 1, trang 5–14) cho học sinh nhiều trình độ khác nhau. Giao diện hiện đại, sáng sủa, dễ đọc trên điện thoại lẫn máy tính, song ngữ Việt – Anh chuyển đổi bằng 1 nút bật/tắt.
+
+Công nghệ: React + TypeScript + Tailwind (mặc định của AI Studio Build), thư viện KaTeX (npm "katex") để hiển thị công thức.
+
+=====================================================================
+0. QUY TẮC VÀNG – NỘI DUNG CÓ SẴN, KHÔNG CHỜ AI
+=====================================================================
+- Tôi đính kèm file "lessonData_Toan10_CD1_Bai1_HePhuongTrinhBacNhatBaAn.txt" (đuôi .txt vì AI Studio không đọc được file .ts). ĐÂY LÀ NGUỒN DỮ LIỆU DUY NHẤT. Hãy tạo file src/data/lessonData.ts trong dự án và dán NGUYÊN VĂN toàn bộ nội dung file .txt vào đó (đây là mã TypeScript hợp lệ, giữ nguyên nội dung, không sửa), rồi import trực tiếp. TUYỆT ĐỐI KHÔNG viết lại, rút gọn, dịch lại hay "sáng tác" thêm bất kỳ đề bài, lời giải, đáp án nào của bài học. Nếu cần chuỗi giao diện thì lấy từ UI_STRINGS trong file.
+- Đầu file dữ liệu đã có sẵn các hàm dựng hệ phương trình (sysTex, sv, se, svr, K) và các hằng số hệ dùng chung; chúng được gọi ngay trong dữ liệu để tạo ra chuỗi LaTeX. Đừng xoá, đừng đổi tên, và đừng tự viết lại.
+- Toàn bộ lý thuyết, SGK tương tác, đề luyện tập, bảng công thức, bảng từ vựng đều hiển thị NGAY khi bấm, không gọi AI, không có màn hình chờ/loading giả.
+- Chỉ DUY NHẤT Tab 5 (Gia sư AI) được gọi Gemini API. Dùng cơ chế API key mà AI Studio Build cung cấp sẵn; không hard-code khoá trong mã.
+- Các export trong file dữ liệu: LESSON_META, UI_STRINGS, THEORY_SECTIONS, FORMULA_SHEET, GLOSSARY, FORMULA_READING, MODEL_STEPS, SGK_ITEMS, QUIZ, TUTOR_CONTEXT. Mọi chuỗi văn bản có dạng { vi, en } → hiển thị theo ngôn ngữ đang chọn.
+- Các công cụ ở Tab 1 và Tab 2 (máy Gauss, mô phỏng máy tính, trò chơi sinh hệ ngẫu nhiên) là CÔNG CỤ tính toán do app tự chạy bằng đúng thuật toán toán học; chúng không thay thế và không sinh ra nội dung bài học.
+=====================================================================
+1. THÀNH PHẦN HIỂN THỊ CÔNG THỨC (KaTeX) – LÀM ĐÚNG TỪNG ĐIỂM
+=====================================================================
+Tạo component <RichText text="..."/> và <Math tex="..." display={false}/> dùng chung toàn app.
+
+1.1 Phân tích chuỗi: tách theo $$...$$ (công thức khối) và $...$ (công thức nội tuyến). Bỏ qua "\$" (đô la thoát). Xuống dòng thật trong chuỗi = xuống dòng/đoạn mới. Dòng liên tiếp bắt đầu bằng "|" là BẢNG: dòng đầu là tiêu đề, các ô cách nhau bởi "|", mỗi ô có thể chứa $...$; vẽ thành <table> có viền nhẹ, cuộn ngang được trên điện thoại.
+1.2 Hiển thị nội tuyến (QUAN TRỌNG – sửa lỗi cắt xén chỉ số dưới và lệch dòng):
+   - Công thức nội tuyến ngắn render bằng katex.renderToString(..., { throwOnError: false, strict: false }) và gắn vào <span> thường (display: inline).
+   - TUYỆT ĐỐI KHÔNG bọc công thức nội tuyến bằng khung có "overflow-x: auto", "overflow: hidden", "inline-block" hay class "align-middle". Không đặt max-width, không đặt line-height cố định nhỏ hơn 1.6 cho đoạn văn chứa công thức, để các chỉ số dưới (x₁, x₂, f(x₁)) không bị cắt và công thức thẳng hàng với chữ xung quanh theo đường cơ sở (baseline) mặc định.
+   - Chỉ công thức KHỐI ($$...$$) mới được đặt trong khung có overflow-x: auto (kèm padding trên/dưới ~4px để không cắt chỉ số) để cuộn ngang khi quá rộng.
+1.3 Chuẩn hoá trước khi render (hàm normalizeTex): tự động đổi \lim_{...} thành \lim\limits_{...} (regex: /\\lim(?!\\limits)\s*_/g → "\\lim\\limits_"), để phần "x → a" hiển thị ngay bên dưới chữ lim đúng chuẩn sách giáo khoa, kể cả trong công thức nội tuyến. (Bài này chưa có giới hạn nhưng bộ render phải sẵn sàng cho các bài sau.)
+1.4 Dấu phẩy thập phân: dữ liệu đã viết sẵn 4{,}9 (tiếng Việt) và 4.9 (tiếng Anh). Không tự ý đổi.
+1.5 Nhớ import "katex/dist/katex.min.css". CSS: .katex { font-size: 1.05em; } ; .katex-display { margin: 0.5em 0; }.
+1.6 Nếu KaTeX báo lỗi một công thức, hiển thị nguyên văn công thức màu đỏ nhạt chứ không làm sập trang.
+1.7 Bài này dùng các ký hiệu: \left\{ ... \right. cùng môi trường \begin{array}{rrrcr}...\end{array} và \begin{array}{l}...\end{array} (HỆ PHƯƠNG TRÌNH, dạng khối $$...$$, các ô thẳng cột theo ẩn, có \mkern-6mu và {} để chỉnh khoảng cách), \boxed{...} (phím máy tính, kể cả \boxed{\text{MODE}} và \boxed{(-)}), \mid, \mathbb{R}, \dfrac, \left( \right), \iff, \Rightarrow, \leftrightarrow, \to, \ne, \cdot, \approx. Hệ phương trình luôn là công thức KHỐI: hiển thị đúng như trong sách, KHÔNG chuyển thành bảng, KHÔNG xuống dòng giữa chừng, cuộn ngang trong khung riêng nếu quá rộng (màn hình 360px). Các phím \boxed{...} xuất hiện NỘI TUYẾN, nối tiếp nhau thành một dãy; phải cho phép xuống dòng giữa các phím (mỗi phím là một khối nhỏ, không bị cắt) và không bọc cả dãy trong khung overflow.
+
+=====================================================================
+2. KHUNG ỨNG DỤNG (HEADER, NGÔN NGỮ, ĐIỀU HƯỚNG)
+=====================================================================
+- Header cố định: tên bài (LESSON_META.title), nút bật/tắt ngôn ngữ "VI | EN" (1 nhấp là đổi toàn bộ app ngay lập tức, nhớ lựa chọn trong localStorage), nút "Công thức cần nhớ" (mở ngăn trượt – xem mục 7), cỡ chữ A−/A+, chế độ sáng/tối.
+- Chỉ ở chế độ English, header có thêm nút "Glossary" (bảng tra từ vựng dạng DANH SÁCH THẺ – mục 8) và hiện các nút Nghe/Đọc kiểm tra ở nhiều nơi.
+- 5 tab chính (nhãn lấy từ UI_STRINGS tab1…tab5): Lý thuyết · Phòng thí nghiệm · SGK tương tác · Luyện tập · Gia sư AI. Trên điện thoại hiển thị thanh tab cuộn ngang hoặc thanh điều hướng dưới màn hình.
+- Số trang: chỉ dùng số trang in ở chân trang SGK, từ trang 5 đến trang 14, đúng thứ tự tăng dần. Hiển thị dạng thẻ nhỏ "Trang 5" / "Page 5" (mục kéo dài sang trang sau hiển thị "Trang 6–7").
+- Mỗi bài tập có nhãn mức độ (LEVEL: Cơ bản / Chuẩn / Nâng cao) để học sinh tự chọn bài hợp sức.
+- FONT TOÀN APP: nạp Google Fonts "Noto Sans" (400, 600, 700) với subset latin, latin-ext, vietnamese và display=swap, dùng làm font chính của toàn app (hiển thị tốt tiếng Việt có dấu và ký tự phiên âm). Font toán do KaTeX tự quản lý.
+
+=====================================================================
+3. TAB 1 – LÝ THUYẾT & MẸO TRÁNH BẪY (dữ liệu: THEORY_SECTIONS)
+=====================================================================
+Đầu tab: thẻ giới thiệu chương, thuật ngữ (terms), kiến thức – kĩ năng (skills) gọn trong một khối gập được. Ngay dưới là bảng "Công thức cần nhớ" rút gọn (FORMULA_SHEET) dạng thẻ gập từng nhóm.
+Sau đó 4 mục theo THEORY_SECTIONS. Mỗi mục là một thẻ gồm theo thứ tự: (1) tiêu đề + thẻ trang (pages); (2) khung "Hiểu nhanh" (simple) màu xanh dịu; (3) danh sách theory (định nghĩa, nhận xét, quy trình, ví dụ; chứa công thức khối, bảng); (4) khung "Mẹo tránh bẫy" (pitfall, mỗi dòng một ý) màu vàng cam; (5) CANVAS TƯƠNG TÁC theo trường canvas.
+
+DÙNG CHUNG – "ĐỘNG CƠ HỆ PHƯƠNG TRÌNH" (viết một lần thành module, dùng cho canvas gauss, calc, model và Tab 2):
+  - Hệ được biểu diễn bằng ma trận 3×4 [a, b, c, d] (a·x + b·y + c·z = d). Tính bằng SỐ HỮU TỈ CHÍNH XÁC (cặp số nguyên BigInt/number + ước chung lớn nhất), TUYỆT ĐỐI không dùng số thực. Ô nhập chấp nhận số nguyên, số thập phân (dấu phẩy hoặc dấu chấm, đổi thành phân số, ví dụ 0,03 = 3/100) và phân số a/b. Tự kiểm tra đầu vào, báo lỗi thân thiện khi ô trống hoặc không hợp lệ.
+  - Hàm solve(matrix) trả về: loại nghiệm (unique | none | infinite), nghiệm (phân số rút gọn), danh sách các BƯỚC khử Gauss, hạng của ma trận hệ số và ma trận mở rộng. Quy tắc khử (theo đúng cách sách làm): cột x: nếu hệ số x ở phương trình 1 bằng 0, hoặc không phải ±1 mà có phương trình dưới có hệ số ±1, thì ĐỔI CHỖ (ưu tiên phương trình có hệ số ±1; thẻ "Đổi chỗ"); rồi với mỗi phương trình dưới có hệ số x ≠ 0, dùng phép "nhân phương trình 1 với −(hệ số x ở phương trình đó)/(hệ số x ở phương trình 1) rồi cộng" (số nhân hiển thị là số nguyên hoặc phân số rút gọn). Cột y: làm tương tự với phương trình 2 và 3 (đổi chỗ phương trình 2, 3 nếu cần). Khi gặp hàng 0 = 0: ghi bước "phương trình thừa, bỏ đi"; gặp hàng 0 = k (k ≠ 0): dừng và kết luận vô nghiệm (hiện hàng vô lí). Khi vô số nghiệm: chọn ẩn tự do là ẩn cuối cùng không có phần tử trụ (thường là z, đôi khi y; sách chọn y ở Ví dụ 5, app chọn z – hai cách tương đương, hãy ghi chú điều này) và biểu diễn tập nghiệm S = {(...) | t ∈ ℝ}.
+  - Hàm sysTex(matrix, lang) dựng LaTeX hệ phương trình thẳng cột: PORT NGUYÊN LOGIC của hàm sysTex trong file dữ liệu (hệ số 0 bỏ trống ô, hệ số ±1 không viết số 1, dấu phẩy thập phân vi: 0{,}03; en: 0.03; phân số hiển thị \dfrac{a}{b}) để các bước biến đổi trông giống hệt sách.
+
+  canvas = "check" (Mục 1 – Khái niệm, kiểm tra nghiệm):
+    - Bảng nhập 3×4 (a, b, c, d của ba phương trình, mặc định hệ HĐ1: [[1,1,1,2],[1,2,3,1],[2,1,3,−1]]) hiển thị hệ bằng KaTeX cập nhật ngay khi gõ, và ô nhập bộ ba (x₀; y₀; z₀), mặc định (1; 3; −2).
+    - Nút "Thay vào": hiện lần lượt từng phương trình dưới dạng "vế trái khi thay số = giá trị | vế phải | ✓ hoặc ✗" (tô xanh/đỏ, kèm biểu tượng), rồi kết luận "là nghiệm của hệ" / "không là nghiệm" (chỉ cần một phương trình ✗ là không phải nghiệm). Dùng số hữu tỉ chính xác.
+    - Nút mẫu (đúng hệ trong sách): "HĐ1b (1; 3; −2)", "HĐ1c (1; 1; 2)" (hệ HĐ1); "Ví dụ 1b (1; 2; −3)" (hệ [[−2,1,1,−3],[5,1,−3,16],[1,2,0,5]]); "Luyện tập 1b (−3; 2; −1)" (hệ [[−1,1,1,4],[2,1,−3,−1],[3,0,−2,−7]]).
+    - Trò chơi nhỏ "Có phải phương trình bậc nhất ba ẩn?" (dữ liệu của công cụ, viết sẵn trong app): lần lượt hiện 8 phương trình: 2x − y + 3z = 5 (đúng); x² + y − z = 1 (không: có x²); xy + z = 2 (không: có tích xy); 1/x + y + z = 3 (không: có 1/x); −x + 2y + 4z² = −1 (không: có z², giống Ví dụ 1a); 3x − 2z = −7 (đúng: y có hệ số 0); x + y + z = 0 (đúng); √x + y = 1 (không: có √x). Học sinh bấm "Bậc nhất ba ẩn" hoặc "Không phải"; app báo ngay đúng/sai kèm lý do ngắn (song ngữ) và đếm điểm.
+  canvas = "gauss" (Mục 2 – Giải hệ bằng phương pháp Gauss từng bước):
+    - Ô nhập ma trận 3×4 và các nút mẫu: "HĐ3", "Ví dụ 3", "Ví dụ 4", "Ví dụ 5", "Ví dụ 6", "Luyện tập 3a", "Luyện tập 3b", "Luyện tập 3c" (đúng hệ của sách: HĐ3 [[1,1,−2,3],[−1,1,6,13],[2,1,−9,−5]]; Ví dụ 3 [[1,1,1,2],[7,3,1,4],[−5,7,−2,5]]; Ví dụ 4 [[2,1,−1,5],[1,1,1,3],[5,4,2,10]]; Ví dụ 5 [[5,1,−4,2],[1,−1,−1,−1],[3,3,−2,4]]; Ví dụ 6 [[1,1,1,240],[0,−1,1,80],[0,03;0,04;0,07;13,4]]; Luyện tập 3a [[2,1,−3,3],[1,1,3,2],[3,−2,1,−1]]; 3b [[4,1,3,−3],[2,1,−1,1],[5,2,0,1]]; 3c [[1,0,2,−2],[2,1,−1,1],[4,1,3,−3]]).
+    - Hiển thị hệ ban đầu, rồi các nút "Bước kế tiếp", "Chạy hết", "Về đầu". Mỗi bước là một thẻ: mô tả phép biến đổi bằng lời (VI/EN, ví dụ "Nhân phương trình thứ nhất với (−7) rồi cộng với phương trình thứ hai") + ký hiệu E₂ → E₂ + (−7)E₁ + hệ mới (KaTeX, bằng sysTex) với hàng vừa thay đổi được tô nền nhạt.
+    - Kết thúc: hệ dạng tam giác hoặc hình thang, rồi phần "Giải ngược" từng dòng (z → y → x) bằng KaTeX, và kết luận một trong ba trường hợp bằng thẻ màu (duy nhất / vô nghiệm / vô số nghiệm). Nút "Kiểm tra nghiệm": thay nghiệm vào ba phương trình ban đầu với ✓/✗ (khi vô số nghiệm: kiểm tra tham số t = 0 và t = 1).
+    - Dưới canvas có bảng ba thẻ nhắc "Duy nhất – Vô nghiệm – Vô số nghiệm" kèm dấu hiệu nhận biết (lấy từ THEORY_SECTIONS muc-2).
+  canvas = "calc" (Mục 3 – Máy tính cầm tay):
+    - Mô phỏng một máy tính cầm tay (khung vỏ máy, màn hình LCD giả, bàn phím ảo rút gọn: MODE, 1–9, 0, (−), ., =, ◄ ►). Nút "Phát hoạt hình HĐ4" bấm lần lượt đúng dãy phím của HĐ4 (MODE 5 2 (−)2 = (−)3 = 1 = 5 = 2 = 1 = 2 = (−)3 = (−)1 = 2 = (−)3 = 2 = =): mỗi phím sáng lên kèm chú thích ngắn, bảng hệ số 3×4 điền dần trên màn hình, cuối cùng hiện lần lượt "X = −4", rồi sau mỗi lần bấm "=" ảo hiện "Y = 11/7" và "Z = 12/7" (phân số xếp chồng như sách).
+    - Phần "Thử với hệ của bạn": nhập ma trận 3×4 (dùng động cơ hệ phương trình): nếu duy nhất, app hiện dãy phím cần bấm và các màn hình X, Y, Z (mỗi lần bấm "=" ảo chuyển sang ẩn kế tiếp); nếu vô nghiệm hiện đúng dòng "No-Solution"; nếu vô số nghiệm hiện "Infinite Sol". Nút mẫu: HĐ4, Ví dụ 7a (No-Solution), Ví dụ 7b (Infinite Sol), Ví dụ 3, Ví dụ 4, Ví dụ 5, Luyện tập 3a. Ghi chú: thứ tự phím có thể khác giữa các dòng máy, máy chỉ để kiểm tra, bài làm phải trình bày bằng Gauss.
+  canvas = "model" (Mục 4 – Lập hệ từ bài toán thực tế; dữ liệu: MODEL_STEPS):
+    - Ba tab nhỏ lấy từ MODEL_STEPS: "vd6", "vdung1", "vdung2" (title). Hiện biến (unknowns) và các câu có số liệu của đề (say) dưới dạng danh sách; nút "Bước kế tiếp" làm sáng lần lượt một câu và hiện phương trình tương ứng (tex, KaTeX) bên cạnh; sau bước cuối hiện hệ hoàn chỉnh (ghép ba tex thành một hệ dạng \begin{array}{l}...\end{array}) và dòng kết quả (result).
+    - Nút "Giải bằng Gauss" chuyển sang canvas gauss với ma trận tương ứng: vd6 [[1,1,1,240],[0,−1,1,80],[0,03;0,04;0,07;13,4]]; vdung1 [[1,1,1,820],[1,−2,0,10],[0,−1,1,210]]; vdung2 [[1,1,1,55],[0,1,−1,0,7],[−1,0,1,1,5]].
+Mọi canvas dùng HTML/SVG; chuột + cảm ứng; có nút "Đặt lại"; mỗi canvas có dòng chú thích 1–2 câu theo ngôn ngữ đang chọn. Không canvas nào gọi AI.
+=====================================================================
+4. TAB 2 – PHÒNG THÍ NGHIỆM HỆ PHƯƠNG TRÌNH BẬC NHẤT BA ẨN
+=====================================================================
+Công cụ tự do cho học sinh khám phá (dùng chung "động cơ hệ phương trình" ở mục 3):
+- BỘ GIẢI TỰ DO: ô nhập hoặc thanh trượt cho 12 hệ số (a, b, c, d của ba phương trình; nguyên từ −9 đến 9, hoặc gõ số/phân số tuỳ ý). Hệ hiển thị bằng KaTeX cập nhật tức thì. Thẻ trạng thái màu: "Nghiệm duy nhất (x; y; z) = (...)", "Vô nghiệm", "Vô số nghiệm: S = {...}" kèm lý do ngắn (hạng của ma trận hệ số và của ma trận mở rộng khi so sánh: 3 = 3 → duy nhất; hạng hệ số < hạng mở rộng → vô nghiệm; hạng nhỏ hơn 3 và hai hạng bằng nhau → vô số nghiệm). Nút "Xem các bước Gauss" (mở danh sách bước như canvas gauss), "Ngẫu nhiên", "Đặt lại", "Chép LaTeX".
+- "TRÒ CHƠI ĐOÁN SỐ NGHIỆM": app tự sinh ngẫu nhiên một hệ với hệ số nguyên nhỏ (−5…5), lần lượt đủ ba loại: (a) duy nhất: chọn trước nghiệm nguyên (x₀; y₀; z₀) ∈ [−5, 5]³ và ma trận hệ số có hạng 3 rồi tính vế phải; (b) vô số nghiệm: phương trình 3 = phương trình 1 + phương trình 2 cả vế phải; (c) vô nghiệm: như (b) nhưng vế phải phương trình 3 lệch đi một số khác 0. Học sinh chọn một trong ba nút "Duy nhất / Vô nghiệm / Vô số nghiệm"; app chấm, hiện lời giải Gauss từng bước bằng động cơ, có bộ đếm điểm liên tiếp. Cho phép tắt hiện lời giải để chơi nhanh.
+- "LUYỆN GIẢI CÓ KIỂM TRA": app sinh hệ có nghiệm nguyên duy nhất; học sinh nhập (x; y; z) vào ba ô, bấm "Kiểm tra": app báo đúng/sai (so với nghiệm do động cơ tính), kèm nút "Gợi ý bước đầu" (hiện bước khử Gauss đầu tiên) và "Xem lời giải" (hiện toàn bộ các bước). Có mức dễ (nghiệm trong [−3, 3], một số hệ số bằng 0) và mức khó (hệ số tới 9).
+- "KIỂM TRA NGHIỆM": ô nhập bộ ba, hiện lần lượt thay vào từng phương trình của hệ đang có trong bộ giải tự do (✓/✗).
+- Nút "Chép công thức" (copy LaTeX).
+- KHÔNG dùng eval hay new Function ở bất kỳ đâu; mọi phép tính viết bằng hàm riêng dùng số hữu tỉ chính xác.
+=====================================================================
+5. TAB 3 – SGK TƯƠNG TÁC (dữ liệu: SGK_ITEMS, 24 mục, trang 5 → 14)
+=====================================================================
+- Dữ liệu có 24 mục, nằm trên các trang 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 (mục có pageEnd hiển thị dạng "Trang 6–7", "Trang 8–9", "Trang 9–10"); trang nào cũng có nội dung: Mở đầu (trang 5); HĐ1, Ví dụ 1, Luyện tập 1 (trang 6–7); HĐ2, Ví dụ 2 (trang 7); Luyện tập 2, HĐ3, Ví dụ 3 (trang 8–9); Ví dụ 4, Ví dụ 5 (trang 9–10); Luyện tập 3, Ví dụ 6, Vận dụng 1 (trang 11); HĐ4 (trang 12); Ví dụ 7, Luyện tập 4, Vận dụng 2 (trang 13); Bài tập 1.1 → 1.6 (trang 14).
+- Sắp xếp và nhóm theo trang tăng dần (đúng thứ tự trong dữ liệu). Có thanh lọc nhanh theo trang, theo loại (kind: Mở đầu, HĐ, Ví dụ, Luyện tập, Vận dụng, Bài tập) và theo mức độ (level).
+- Mỗi mục là một thẻ: tên (name) + thẻ trang + nhãn mức độ + đề bài (problem, hiển thị bằng RichText; đề có thể chứa hệ phương trình dạng khối, các ý a), b), c) mỗi ý một dòng) + hai nút:
+   • "Gợi ý từng bước": mỗi lần bấm hiện thêm MỘT dòng của hint (hint tách theo dòng). Nút đổi thành "Gợi ý tiếp"; hết thì tắt nút.
+   • "Lời giải chi tiết": hiện NGAY toàn bộ solution, mỗi dòng là một bước/ý, có đánh số mềm. Solution chứa nhiều hệ phương trình khối (các bước Gauss), phải hiển thị đẹp, thẳng cột, không tràn màn hình 360px (khối công thức tự cuộn ngang).
+- Dòng nào của solution kết thúc bằng một hệ khối thì khối đó nằm ngay dưới câu dẫn, cùng thẻ bước.
+- Bài này không có đồ thị (plots không dùng), nhưng vẫn hỗ trợ trường plots nếu có (vẽ curves trong khung xRange × yRange) để dùng cho các bài sau.
+- teacherNote là ghi chú cho giáo viên: KHÔNG hiển thị cho học sinh (bật bằng tham số URL ?teacher=1).
+- Chế độ English: mỗi thẻ có nút "Listen to problem" và "Listen to solution" (xem mục 9).
+- Nút "Hỏi gia sư về bài này" gửi sẵn đề sang Tab 5. Ô tích "Tôi đã hiểu bài này" lưu vào localStorage; thanh tiến độ ở đầu tab.
+- Với các mục máy tính (HĐ4, Ví dụ 7, Luyện tập 4) và các bài có hệ số: thêm nút phụ "Thử trên máy Gauss" mở canvas/ bộ giải (Tab 1 mục 2 hoặc Tab 2) với hệ tương ứng (nếu có thể tách được ma trận từ đề; nếu không thì bỏ qua nút này).
+=====================================================================
+6. TAB 4 – LUYỆN TẬP KIỂM TRA CÓ SẴN (dữ liệu: QUIZ)
+=====================================================================
+Cấu trúc 3 phần, câu hỏi cố định theo dữ liệu (không sinh bằng AI). Nhãn mức độ: nb = Nhận biết/Recall; th = Thông hiểu/Comprehension; vd = Vận dụng/Application (lấy từ UI_STRINGS lv_nb, lv_th, lv_vd).
+PHẦN I – Trắc nghiệm nhiều lựa chọn (multipleChoice, 6 câu: 3 Nhận biết + 3 Thông hiểu):
+   - Hiển thị 4 phương án A, B, C, D (có thể xáo thứ tự nhưng phải ánh xạ đúng correctIndex). Chọn xong bấm "Chấm điểm" (hoặc chọn là báo ngay – cho học sinh bật/tắt chế độ này). Sau khi chấm, tô xanh đáp án đúng, đỏ đáp án sai đã chọn, hiện explanation.
+PHẦN II – Trắc nghiệm Đúng/Sai (trueFalse, 2 câu lớn, mỗi câu 4 ý a, b, c, d; câu 1 Thông hiểu, câu 2 Vận dụng):
+   - Mỗi ý có hai nút "Đúng" / "Sai" (chọn lại được trước khi chấm).
+   - Chấm điểm theo quy tắc chuẩn cho MỖI câu lớn: đúng 1 ý → 0,1 điểm; đúng 2 ý → 0,25 điểm; đúng 3 ý → 0,5 điểm; đúng cả 4 ý → 1 điểm. Hiển thị rõ "Bạn đúng x/4 ý → y điểm".
+   - Sau khi chấm: từng ý hiện đúng/sai và explanation riêng của ý đó.
+PHẦN III – Trả lời ngắn (shortAnswer, 4 câu: 2 Thông hiểu + 2 Vận dụng):
+   - Ô nhập số. Chuẩn hoá đáp án trước khi so sánh: bỏ khoảng trắng; dấu "," → "."; "−" (dấu trừ Unicode) → "-"; hỗ trợ phân số "a/b" (tính ra số thực); so sánh số với sai số ≤ 0,01 hoặc khớp một chuỗi trong acceptedAnswers.
+   - Bấm "Kiểm tra" → báo đúng/sai ngay và HIỆN lời giải chi tiết (explanation) kể cả khi sai; cho nút "Làm lại".
+Tổng kết cuối tab: điểm từng phần và tổng quy về thang 10 = (điểm đạt được / tổng điểm tối đa) × 10; nút "Làm lại toàn bộ". Điểm mỗi phần: Phần I mỗi câu 0,25 điểm; Phần II theo bậc ở trên; Phần III mỗi câu 0,5 điểm.
+
+=====================================================================
+7. BẢNG TÓM TẮT CÔNG THỨC CẦN NHỚ (dữ liệu: FORMULA_SHEET)
+=====================================================================
+- Ngăn trượt (drawer) mở từ header ở mọi tab, và bản rút gọn ở đầu Tab 1.
+- Mỗi nhóm một thẻ; mỗi dòng gồm tên công thức, công thức (tex, hiển thị khối nếu dài như công thức nhiều dòng như hệ phương trình \begin{array}), ghi chú (note).
+- Có nút "Sao chép LaTeX" và nút "In / Lưu PDF" (window.print với CSS in gọn một trang).
+- Ở chế độ English dòng nào cũng có nút 🔊 đọc tên công thức (chỉ đọc tên, xem mục 9).
+
+=====================================================================
+8. CHẾ ĐỘ ENGLISH – BẢNG TRA CỨU DẠNG DANH SÁCH THẺ (dữ liệu: GLOSSARY, FORMULA_READING)
+=====================================================================
+Khi bật English, hiện nút "Glossary". Mở ra một ngăn/màn hình lớn có:
+ (a) Ô tìm kiếm (theo tiếng Anh hoặc tiếng Việt, không phân biệt dấu) và các nút lọc theo nhóm cat: core (khái niệm) / gauss (phương pháp Gauss) / result (kết luận nghiệm) / calc (máy tính cầm tay) / model (bài toán thực tế) (hàng nút cuộn ngang được).
+ (b) DANH SÁCH THẺ – KHÔNG KẺ BẢNG: mỗi từ trong GLOSSARY là MỘT THẺ xếp dọc, chiếm trọn chiều ngang màn hình, các thẻ chồng lên nhau, không có cột, không có thanh cuộn ngang. Trong mỗi thẻ, 6 nội dung được liệt kê thành các dòng xếp dọc, mỗi dòng có nhãn nhỏ phía trên (lấy từ UI_STRINGS: g_term, g_ipa, g_read, g_vi, g_listen, g_check):
+      1. TỪ TIẾNG ANH (term) – chữ lớn, đậm.
+      2. PHIÊN ÂM IPA (ipa) – dùng font IPA (xem 8.1).
+      3. CÁCH ĐỌC BỒI (viRead) – chữ nghiêng, màu dịu.
+      4. NGHĨA TIẾNG VIỆT (vi).
+      5. Nút lớn "🔊 Nghe".
+      6. Nút lớn "🎤 Đọc để kiểm tra" (kết quả % và từ tô màu hiện ngay bên dưới nút).
+    Bấm "Ví dụ" trong thẻ để mở câu example + exampleVi kèm nút nghe câu ví dụ. Hai nút Nghe và Đọc đặt cạnh nhau, mỗi nút cao tối thiểu 44px; trên màn hình hẹp có thể xếp dọc.
+ (c) Mục "Reading formulas aloud" lấy từ FORMULA_READING cũng hiển thị bằng THẺ XẾP DỌC (không kẻ bảng): công thức (KaTeX) → câu đọc tiếng Anh (say) → gợi ý tiếng Việt (vi) → nút 🔊 và 🎤.
+ (d) Mục "Quick phrases": các câu thường dùng khi làm bài ("Write down the system of equations.", "Eliminate x from the second equation.", "Multiply both sides by negative two and add.", "Back-substitute to find y and x.", "The system has a unique solution.", "The system has no solution.", "The system has infinitely many solutions.", "Check the answer with a calculator.", "Hence, the solution is ...") viết sẵn trong app, hiển thị dạng thẻ, có 🔊 🎤.
+Hành vi nút:
+ - 🔊 Nghe: dùng window.speechSynthesis, lang "en-US", chọn giọng en-US có sẵn; tốc độ chậm (0.8) / bình thường (1.0); bấm lần nữa để dừng; đọc xong tự trả trạng thái.
+ - 🎤 Đọc để kiểm tra: dùng Web Speech API SpeechRecognition (webkitSpeechRecognition), lang "en-US", một lượt nhận dạng. So sánh với câu mẫu: chuẩn hoá chữ thường, bỏ dấu câu, tách từ, tính độ khớp theo từng từ. Hiển thị điểm phần trăm và tô xanh các từ đúng, đỏ các từ thiếu/sai; từ 80 phần trăm trở lên hiện "Great!". Cho thử lại, hiển thị đúng chữ máy nghe được ("Bạn đã nói: ...").
+ - Nếu trình duyệt không có SpeechRecognition (Firefox, nhiều bản Safari): ẩn/tắt nút 🎤 và hiện thông báo UI_STRINGS.speechUnsupported; nút 🔊 vẫn hoạt động. Xin quyền micro rõ ràng và xử lý từ chối quyền bằng thông báo thân thiện.
+Ở chế độ Tiếng Việt: các nút nghe/đọc tiếng Anh và Glossary được ẩn để giao diện gọn.
+
+8.1 FONT HIỂN THỊ PHIÊN ÂM IPA (BẮT BUỘC, để không lỗi ô vuông/ký tự lạ trên điện thoại):
+ - Dùng class riêng ".ipa" cho mọi chuỗi phiên âm. CSS:
+     .ipa { font-family: "Noto Sans", "Charis SIL", "Gentium Plus", "Doulos SIL", "DejaVu Sans", "Segoe UI", "Arial Unicode MS", sans-serif; font-style: normal; font-variant-ligatures: none; font-feature-settings: "liga" 0; letter-spacing: 0.01em; font-size: 1.05em; }
+ - Nạp font "Noto Sans" từ Google Fonts (đã nạp ở mục 2): bản latin-ext của font này chứa đủ ký tự IPA (ə, ʃ, ʒ, θ, ð, ŋ, ɪ, ʊ, ɛ, æ, ɑ, ɔ, ʌ, ɜ, ˈ, ˌ, ː...). KHÔNG dùng Times New Roman, Inter, Roboto hay font mặc định của hệ thống cho IPA vì có thể thiếu glyph.
+ - Phiên âm đặt trong dấu gạch chéo /.../ đúng như dữ liệu; dữ liệu không dùng ký tự tổ hợp (combining) nên không bị lệch dấu. Đặt lang="en" trên thẻ chứa IPA, KHÔNG ép lang="vi" cho đoạn này.
+ - Luôn hiển thị kèm "cách đọc bồi" (viRead) ngay dưới IPA làm phương án dự phòng nếu thiết bị vẫn lỗi font.
+ - Kiểm tra khi khởi động: document.fonts.load('16px "Noto Sans"', 'ˈfʌŋkʃən') rồi document.fonts.check(...); nếu không nạp được (mất mạng) thì chuyển các thẻ sang chỉ hiện viRead (ẩn IPA, ghi chú nhỏ "Không tải được font phiên âm").
+
+=====================================================================
+9. NGHE ĐỀ TOÁN VÀ LỜI GIẢI (CHỈ Ở CHẾ ĐỘ ENGLISH)
+=====================================================================
+- Ở Tab 1 (mỗi khối lý thuyết), Tab 3 (mỗi bài), Tab 4 (mỗi câu và phần giải thích): thêm các nút "🔊 Listen to problem", "🔊 Listen to solution", "⏹ Stop". Có thanh chọn tốc độ 0.8× / 1× / 1.2×.
+- Đọc theo từng đoạn (mỗi dòng của solution là một đoạn, có thanh tiến độ và đoạn đang đọc được tô nền nhạt); bảng (|...|) đọc theo từng hàng "column label: value".
+- Vì trình đọc không hiểu LaTeX, BẮT BUỘC viết hàm latexToSpeech(tex) chuyển công thức thành lời tiếng Anh TRƯỚC khi đưa cho speechSynthesis. Quy tắc tối thiểu:
+   f(x) → "f of x"; S(x), T(x), g(x) → "S of x", "T of x", "g of x" (chữ cái hàm đứng trước dấu ngoặc có biến bên trong)
+   x^2 → "x squared"; x^3 → "x cubed"; x^{n} → "x to the power n"; x_1 → "x sub one"; x_{12} → "x sub twelve"
+   \sqrt{A} → "the square root of A"; \dfrac{A}{B}, \frac{A}{B} → "A over B"; \frac{1}{2} → "one half"
+   = → "equals"; \ne → "is not equal to"; < → "is less than"; > → "is greater than"; \le → "is less than or equal to"; \ge → "is greater than or equal to"
+   + → "plus"; - → "minus" (đầu biểu thức hoặc sau dấu mở: "negative"); \cdot, \times → "times"; \pm → "plus or minus"
+   \in → "belongs to"; \notin → "does not belong to"; \forall → "for all"; \exists → "there exists"; \Rightarrow → "implies"; \iff → "if and only if"; \to → "goes to"
+   \mathbb{R} → "the set of real numbers"; \setminus → "excluding"; \infty → "infinity"; +\infty → "plus infinity"; -\infty → "minus infinity"
+   Khoảng: [a; b] → "the closed interval from a to b"; (a; b) → "the open interval from a to b"; [a; b) → "the interval from a, included, to b, excluded"; (a; b] → "the interval from a, excluded, to b, included"; [a; +\infty) → "the interval from a, included, to plus infinity"; (-\infty; a) → "the interval from minus infinity to a, excluded". Nhận biết "khoảng" khi trong ngoặc có dấu ";" và đứng sau "in", "on", "=" hoặc đầu biểu thức; còn "chữ cái + (biểu thức)" là hàm số.
+   Tập hợp \{...\} → "the set containing ..."; ; → "and" khi liệt kê trong tập hợp, hoặc ngắt nhịp ngắn trong khoảng.
+   Số thập phân: "57.9" → "fifty-seven point nine"; "1.678" → "one point six seven eight"; "83.9" → "eighty-three point nine".
+   Số thập phân đọc từng chữ số sau dấu chấm. Phân số \dfrac{A}{B}: nếu A, B là số nguyên nhỏ và B ≤ 10 thì đọc dạng thứ tự ("\dfrac{11}{7}" → "eleven sevenths", "\dfrac{3}{2}" → "three halves", "\dfrac{1}{2}" → "one half"); ngược lại đọc "A over B" ("\dfrac{25}{37}" → "twenty-five over thirty-seven"). Phần trăm \% → "percent" ("3\%" → "three percent"). Đơn vị bằng chữ trong dữ liệu (million VND, thousand VND...) đọc đúng như viết.
+   HỆ PHƯƠNG TRÌNH: \begin{array}...\end{array} (bao bởi \left\{ ... \right.) và \begin{cases}...\end{cases}: tách hàng theo "\\"; trong mỗi hàng tách ô theo "&", BỎ các ô trống, bỏ "\mkern-6mu", "{}", rồi đọc phần còn lại như một phương trình. Đọc: "the system of equations: first equation, ...; second equation, ...; third equation, ..." (nếu chỉ có hai hàng thì "first", "second"). Nếu hàng là "0 = k" đọc "zero equals k". Hệ \begin{cases} dạng hàm số từng khúc (dòng có "&" và "\text{if}") thì đọc "defined piecewise".
+   \boxed{X} (phím máy tính) → đọc X; \text{MODE} → "mode"; (-) → "negative"; = → "equals"; một dãy phím liền nhau đọc ngắt hơi ngắn giữa các phím. "No-Solution" → "no solution"; "Infinite Sol" → "infinite solutions"; X, Y, Z → "X", "Y", "Z".
+   Bộ ba: (a; b; c) có ĐÚNG ba thành phần đứng sau "=", "is", hoặc đầu biểu thức → "the ordered triple a, b, c"; (x_0; y_0; z_0) → "the ordered triple x sub zero, y sub zero, z sub zero". \mid → "such that". \{(...)\mid y \in \mathbb{R}\} → "the set of all triples ..., such that y belongs to the set of real numbers". \cdot → "times"; \approx → "is approximately"; \leftrightarrow → "swap with"; E_2 \to E_2 + (-7)E_1 → "E sub two becomes E sub two plus negative seven times E sub one". \left( và \right) chỉ là ngoặc.
+   Ví dụ: x + y - 2z = 3 → "x plus y minus two z equals three"; -y + z = 80 → "negative y plus z equals eighty"; 0.03x + 0.04y → "zero point zero three x plus zero point zero four y"; (-4; \dfrac{11}{7}; \dfrac{12}{7}) → "the ordered triple negative four, eleven sevenths, twelve sevenths"; S = \{(-5y + 6; y; 7 - 6y) \mid y \in \mathbb{R}\} → "S equals the set of all triples negative five y plus six, y, seven minus six y, such that y belongs to the set of real numbers".
+   \widehat, \triangle... (nếu có) → bỏ qua hoặc đọc đơn giản; ký hiệu không nhận biết thì đọc im lặng chứ không đọc "backslash...".
+   ✓ → "correct"; ✗ → "incorrect"; "•" → ngắt hơi.
+- Cho phép từng mục dữ liệu có thể có trường "speech" tuỳ chọn ghi đè (nếu có thì dùng thay cho kết quả chuyển đổi).
+- Viết kèm 12 test nhỏ (có test cho \Delta = b^2 - 4ac, \Delta' = b'^2 - ac, \cup và khoảng (-\infty; x_1) \cup (x_2; +\infty)) cho latexToSpeech trong console của file test (không hiển thị cho học sinh).
+
+=====================================================================
+10. TAB 5 – GIA SƯ AI HỖ TRỢ HỎI ĐÁP (duy nhất tab dùng Gemini)
+=====================================================================
+- Khung chat: bong bóng tin nhắn, hiển thị công thức bằng RichText/KaTeX (hỗ trợ cả $...$ và $$...$$ trong câu trả lời), nút sao chép từng tin nhắn, chỉ báo "đang soạn".
+- Ô nhập công thức toán: phía trên ô nhập có THANH KÝ HIỆU bấm chèn LaTeX tại con trỏ: phân số \dfrac{}{}, căn \sqrt{}, mũ ^{ }, chỉ số _{ }, x², x₁, ≥ \ge, ≤ \le, ≠ \ne, ∈ \in, ∉ \notin, ℝ \mathbb{R}, \setminus, ∞ \infty, [a; b], (a; b), ∀ \forall, ⇒ \Rightarrow, ⇔ \iff, ∪, ∩, f(x), (  ), { }. Có khung XEM TRƯỚC công thức trực tiếp bằng KaTeX khi gõ trong $...$. Cho học sinh gõ thẳng dạng văn bản (x^2, sqrt(x), x>=2) và app tự chuyển sang LaTeX khi gửi.
+- Gợi ý nhanh (chips): "Giải thích phương pháp Gauss", "Làm sao biết hệ vô nghiệm hay vô số nghiệm?", "Kiểm tra giúp mình nghiệm này", "Giúp mình làm Bài tập 1.3" (EN: "Explain Gaussian elimination", "How can I tell if a system has no solution or infinitely many?", "Check my solution", "Help me with Exercise 1.3"). Chọn bài từ SGK_ITEMS để "Hỏi gia sư về bài này" (gửi sẵn đề bài).
+- Gọi Gemini bằng SDK @google/genai (hoặc cách AI Studio Build cung cấp) với model mặc định mới nhất của AI Studio. systemInstruction gồm: vai trò gia sư Toán 10 KNTT thân thiện; phạm vi TUTOR_CONTEXT.scope; ngôn ngữ trả lời THEO ngôn ngữ đang chọn trên giao diện (VI hoặc EN); phương pháp GỢI MỞ TỪNG BƯỚC: (1) hỏi lại học sinh đã nghĩ tới đâu, (2) đưa gợi ý nhỏ, (3) chỉ đưa lời giải đầy đủ khi học sinh bấm nút "Cho mình xem lời giải" hoặc sau 2 lượt gợi ý mà vẫn bí; câu trả lời ngắn, chia bước, có ví dụ số; công thức luôn viết LaTeX trong $...$; nếu kiến thức vượt chương trình (TUTOR_CONTEXT.outOfScopeNote) thì nói rõ là mở rộng; không bịa số liệu SGK, nếu không chắc thì nói không chắc; ưu tiên lời giải theo cách SGK dạy; từ chối lịch sự các câu hỏi ngoài Toán.
+- Nếu đang ở chế độ English và học sinh gõ tiếng Việt thì gia sư vẫn hiểu và trả lời song ngữ ngắn (câu chính tiếng Anh + giải thích ngắn tiếng Việt).
+- LƯU LỊCH SỬ HỘI THOẠI: lưu mọi cuộc trò chuyện vào localStorage (khoá riêng cho app). Cột bên (hoặc ngăn trượt trên điện thoại) liệt kê các cuộc hội thoại theo ngày, tự đặt tên từ câu hỏi đầu; mở lại để ôn tập và tiếp tục chat; đổi tên, xoá từng cuộc, xoá tất cả (có hỏi xác nhận); nút "Xuất ra file .txt".
+- Xử lý lỗi thân thiện (hết quota, mất mạng): thông báo ngắn, cho thử lại; các tab khác vẫn dùng bình thường vì dữ liệu có sẵn.
+
+=====================================================================
+11. TRẢI NGHIỆM CHO NHIỀU ĐỐI TƯỢNG HỌC SINH
+=====================================================================
+- Học sinh cần củng cố: bắt đầu bằng khung "Hiểu nhanh" và bài mức Cơ bản; lời giải chia bước nhỏ.
+- Học sinh khá/giỏi: lọc "Nâng cao" (Vận dụng 1, Vận dụng 2, Bài tập 1.5, Bài tập 1.6) và phần mở rộng trong lời giải.
+- Màu tương phản tốt (đạt AA), cỡ chữ điều chỉnh được, nút đủ lớn cho điện thoại (≥ 44px), hỗ trợ bàn phím (Tab/Enter), thẻ aria-label cho các nút, không dùng màu là cách duy nhất để báo đúng/sai (kèm biểu tượng ✓/✗).
+- Giữ nguyên mọi dấu tiếng Việt; không để chữ tràn khung trên màn hình 360px.
+
+=====================================================================
+12. KIỂM TRA TRƯỚC KHI BÀN GIAO (tự rà soát)
+=====================================================================
+[ ] File dữ liệu được dán nguyên văn vào src/data/lessonData.ts và biên dịch không lỗi (các hàm sysTex/sv/se/svr/K còn nguyên).
+[ ] 5 tab chạy được, nút VI/EN đổi tức thì toàn app, nhớ lựa chọn.
+[ ] Tab 3 có đủ 24 mục, số trang đúng thứ tự 5 → 14 (mục kéo dài hiển thị "Trang 6–7", "Trang 8–9", "Trang 9–10"); gợi ý từng bước và lời giải mở ngay; mọi hệ phương trình trong đề và trong lời giải hiển thị thẳng cột (ô trống ở dạng tam giác/hình thang), không tràn màn hình 360px (khối công thức tự cuộn ngang).
+[ ] Tab 4: 6 câu ABCD, 2 câu Đúng/Sai (4 ý/câu) chấm theo 0,1 – 0,25 – 0,5 – 1; 4 câu trả lời ngắn nhận "3", "2", "150", "4".
+[ ] Công thức nội tuyến không bị cắt chỉ số dưới và dấu phẩy trên (x₀, y₀, a₁, E₂); không có overflow-x/align-middle trên công thức nội tuyến; \lim_ tự đổi thành \lim\limits_; \begin{array} hệ phương trình, \boxed (phím), \left\{ \right. hiển thị đẹp; dãy phím có thể xuống dòng.
+[ ] Canvas "check": HĐ1b là nghiệm, HĐ1c không; Ví dụ 1b (1; 2; −3) và Luyện tập 1b (−3; 2; −1) là nghiệm; trò chơi phân loại phương trình báo đúng lý do.
+[ ] Canvas "gauss" cho đúng các kết quả: HĐ3 → (−1; 6; 1); Ví dụ 3 → (0; 1; 1); Ví dụ 4 → vô nghiệm; Ví dụ 5 → vô số nghiệm; Ví dụ 6 → (40; 60; 140); Luyện tập 3a → (25/37; 55/37; −2/37), 3b → vô nghiệm, 3c → vô số nghiệm (S = {(−2 − 2t; 5 + 5t; t)}).
+[ ] Canvas "calc": hoạt hình HĐ4 cho X = −4, Y = 11/7, Z = 12/7; Ví dụ 7a hiện "No-Solution", 7b hiện "Infinite Sol".
+[ ] Canvas "model": ba bài (Ví dụ 6, Vận dụng 1, Vận dụng 2) hiện từng bước, nút "Giải bằng Gauss" mở đúng ma trận và cho (40; 60; 140), (310; 150; 360), (17,1; 19,3; 18,6).
+[ ] Tab 2: bộ giải tự do phân loại đúng ba trường hợp; trò chơi đoán số nghiệm và luyện giải có kiểm tra hoạt động; mọi phép tính bằng phân số chính xác, không sai số thập phân.
+[ ] Bảng "Công thức cần nhớ" mở được từ mọi tab.
+[ ] English: Glossary hiển thị THẺ XẾP DỌC (không bảng, không cuộn ngang) trên màn hình 360px với 5 nhóm lọc; mỗi thẻ đủ 6 nội dung; IPA hiển thị đúng bằng font Noto Sans (không ô vuông) trên Android và iPhone; có 🔊 và 🎤; nút nghe đề và nghe lời giải hoạt động ở Tab 1, 3, 4, đọc được hệ phương trình ("the system of equations: first equation, ...").
+[ ] Gia sư AI: nhập được công thức bằng thanh ký hiệu, có xem trước, lịch sử lưu lại sau khi tải lại trang.
+[ ] Không có chỗ nào gọi AI cho nội dung bài học, đề, đáp án, lời giải.
